@@ -261,7 +261,7 @@ window.CRM = { signOut, render,
     if(!email) return toast('اكتب إيميلك الأول', true);
     const btn = $('#forgot-btn');
     if(btn){ btn.disabled = true; btn.textContent = 'بيبعت…'; }
-    const redirectTo = location.origin + location.pathname;
+    const redirectTo = location.origin + location.pathname + '?v=' + Date.now();
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo });
     if(btn){ btn.disabled = false; btn.textContent = 'ابعت رابط الاستعادة'; }
     if(error) return toast('مقدرتش أبعت الرابط: ' + error.message, true);
@@ -346,5 +346,5 @@ function bindReset(){
   render();
   bindLogin();
   window.addEventListener('hashchange', ()=>{ render(); bindLogin(); });
-  sb.auth.onAuthStateChange((evt)=>{ if(evt === 'SIGNED_OUT'){ state.me=null; render(); } });
+  sb.auth.onAuthStateChange((evt)=>{ if(evt === 'SIGNED_OUT'){ state.me=null; render(); } if(evt === 'PASSWORD_RECOVERY'){ state.recovery = true; render(); } });
 })();
