@@ -312,3 +312,110 @@ Object.assign(window.CRM, {
     }
   }
 });
+
+/* ---------------- REPORTS ---------------- */
+let REPORT_PERIOD = 30; // days; 0 = all time
+async function viewReports(){
+  if(!isStaff()){ app().innerHTML = shell(`<div class="page"><div class="card empty"><b>مش مسموح</b>التقارير للمدير والمالك بس.</div></div>`, 'home'); return; }
+  app().innerHTML = shell('<div class="page"><div class="spinner">بنجهز التقارير…</div></div>', 'reports');
+  const [leads, profiles] = await Promise.all([fetchLeads(), fetchProfiles()]);
+  const cutoff = REPORT_PERIOD ? new Date(Date.now() - REPORT_PERIOD*86400000) : null;
+  const inPeriod = cutoff ? leads.filter(l => new Date(l.created_at) >= cutoff) : leads;
+  const t = todayISO();
+
+  const won = inPeriod.filter(l=>l.stage==='won').length;
+  const lost = inPeriod.filter(l=>l.stage==='lost').length;
+  const overdue = inPeriod.filter(l=>l.next_follow_up && l.next_follow_up < t && !['won','lost'].includes(l.stage));
+  const conv = inPeriod.length ? Math.round(won/inPeriod.length*100) : 0;
+
+  const reps = profiles.filter(p=>p.role==='sales');
+  const repRows = reps.map(p=>{
+    const mine = inPeriod.filter(l=>l.assigned_to===p.id);
+    const w = mine.filter(l=>l.stage==='won').length;
+    const od = mine.filter(l=>l.next_follow_up && l.next_follow_up < t && !['won','lost'].includes(l.stage)).length;
+    const active = mine.filter(l=>!['won','lost'].includes(l.stage)).length;
+    const c = mine.length ? Math.round(w/mine.length*100) : 0;
+    return { p, total: mine.length, active, won: w, overdue: od, conv: c };
+  }).sort((a,b)=> b.total - a.total);
+
+  const maxTotal = Math.max(1, ...repRows.map(r=>r.total));
+  const repTable = repRows.map(r=>`
+    <tr>
+      <td><b>${esc(r.p.full_name)}</b></td>
+      <td class="num">${r.total}</td>
+      <td class="num">${r.active}</td>
+      <td class="num">${r.won}</td>
+      <td class="num">${r.conv}%</td>
+      <td class="num" style="color:${r.overdue?'#B91C1C':'inherit'};font-weight:${r.overdue?'700':'400'}">${r.overdue}</td>
+    </tr>`).join('');
+
+  const stageBars = STAGES.map(s=>{
+    const c = inPeriod.filter(l=>l.stage===s.k).length;
+    const pct = inPeriod.length ? Math.round(c/inPeriod.length*100) : 0;
+    return `<div class="bar-row"><div>${s.ar}</div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${s.c}"></div></div><div class="bar-num">${c}</div></div>`;
+  }).join('');
+
+  const sources = {};
+  inPeriod.forEach(l=>{ sources[l.source||'أخرى'] = (sources[l.source||'أخرى']||0)+1; });
+  const sourceRows = Object.entries(sources).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{
+    const pct = Math.round(v/inPeriod.length*100);
+    return `<div class="bar-row"><div>${esc(k)}</div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:#12604F"></div></div><div class="bar-num">${v}</div></div>`;
+  }).join('');
+
+  const overdueList = overdue.slice(0,8).map(l=>`
+    <a class="lead-card" href="#/lead/${l.id}">
+      <div class="lead-top">
+        <div style="min-width:0">
+          <div class="lead-name">${esc(l.name)}</div>
+          <div class="lead-meta"><span class="follow late">${followLabel(l.next_follow_up)}</span><span>${esc(l.profiles?.full_name||'')}</span></div>
+        </div>
+        <div class="lead-actions">${badge(l.stage)}</div>
+      </div>
+    </a>`).join('') || `<div class="empty" style="padding:18px"><b>مفيش متابعات متأخرة</b>الفريق ملتزم</div>`;
+
+  const html = `
+  <div class="page">
+    <div class="page-head">
+      <div><h1>التقارير</h1><p>${REPORT_PERIOD? 'آخر '+REPORT_PERIOD+' يوم' : 'كل الفترة'} · ${num(inPeriod.length)} ليد</p></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="fchip ${REPORT_PERIOD===30?'active':''}" onclick="CRM.setPeriod(30)">٣٠ يوم</button>
+        <button class="fchip ${REPORT_PERIOD===90?'active':''}" onclick="CRM.setPeriod(90)">٩٠ يوم</button>
+        <button class="fchip ${REPORT_PERIOD===0?'active':''}" onclick="CRM.setPeriod(0)">الكل</button>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="k-label">إجمالي الليدز</div><div class="k-value">${num(inPeriod.length)}</div><div class="k-foot">${num(inPeriod.filter(l=>l.stage==='new').length)} جديد</div></div>
+      <div class="kpi"><div class="k-label">تم البيع</div><div class="k-value">${num(won)}</div><div class="k-foot">${num(lost)} خسرناهم</div></div>
+      <div class="kpi"><div class="k-label">نسبة التحويل</div><div class="k-value">${conv}%</div><div class="k-foot">من إجمالي الليدز</div></div>
+      <div class="kpi gold"><div class="k-label">متابعات متأخرة</div><div class="k-value">${num(overdue.length)}</div><div class="k-foot">محتاجة تدخل</div></div>
+    </div>
+
+    <div class="section">
+      <h2>الأداء لكل مندوب</h2>
+      <div class="card"><div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>المندوب</th><th>ليدز</th><th>شغال عليها</th><th>تم البيع</th><th>التحويل</th><th>متأخرة</th></tr></thead>
+        <tbody>${repTable}</tbody>
+      </table></div></div>
+    </div>
+
+    <div class="section">
+      <h2>المراحل</h2>
+      <div class="card card-pad"><div class="bars">${stageBars}</div></div>
+    </div>
+
+    <div class="section">
+      <h2>مصادر الليدز</h2>
+      <div class="card card-pad"><div class="bars">${sources.length?sources:''}${sourceRows}</div></div>
+    </div>
+
+    <div class="section">
+      <h2>المتابعات المتأخرة</h2>
+      <div class="card">${overdueList}</div>
+    </div>
+  </div>`;
+  app().innerHTML = shell(html, 'reports');
+}
+Object.assign(window.CRM, {
+  setPeriod(d){ REPORT_PERIOD = d; render(); }
+});
