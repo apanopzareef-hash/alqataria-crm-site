@@ -1,4 +1,5 @@
 /* Al Qataria CRM — core: config, helpers, auth, router, shell */
+const INITIAL_HASH = window.location.hash || '';
 const sb = supabase.createClient(window.CRM_CONFIG.url, window.CRM_CONFIG.anonKey, {
   auth: { persistSession: true, autoRefreshToken: true }
 });
@@ -17,7 +18,7 @@ const ROLES = { sales:'مندوب مبيعات', manager:'مدير مبيعات'
 const PLOT_STATUS = { available:{ar:'متاحة', c:'#15803D', bg:'#E6F5EA'}, reserved:{ar:'محجوزة', c:'#0F766E', bg:'#E3F5F2'}, sold:{ar:'مبيعة', c:'#5C6B69', bg:'#EEF1F3'} };
 const SOURCES = ['فيسبوك','واتساب','معرض','إحالة','اتصال مباشر','أخرى'];
 
-const state = { me:null, view:'home', leadId:null, filter:'all', q:'' };
+const state = { me:null, view:'home', leadId:null, filter:'all', q:'', recovery:false };
 
 /* ---------- helpers ---------- */
 const $ = (s, r=document) => r.querySelector(s);
@@ -162,6 +163,7 @@ function route(){
   state.view = parts[0] || 'home';
 }
 async function render(){
+  if(state.recovery){ app().innerHTML = resetHtml(); bindReset(); return; }
   if(!state.me){ app().innerHTML = loginHtml(); return; }
   route();
   try{
@@ -216,6 +218,9 @@ function loginHtml(){
           </div>
           <button class="btn btn-block" id="login-btn" type="submit">دخول</button>
         </form>
+        <div style="text-align:center;margin-top:10px">
+          <a href="#" onclick="CRM.forgotPassword(); return false" style="font-size:12.5px;color:var(--brand2);font-weight:600">نسيت كلمة المرور؟</a>
+        </div>
         <div class="quick-logins">
           <p>دخول سريع للعرض:</p>
           <div class="quick-row">
@@ -243,13 +248,88 @@ function bindLogin(){
 }
 
 window.CRM = { signOut, render,
+  async forgotPassword(){
+    const email = prompt('اكتب إيميلك وهنبعتلك رابط تعمل بيه باسورد جديد:');
+    if(!email) return;
+    const redirectTo = location.origin + location.pathname;
+    const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+    if(error) return toast('مقدرتش أبعت الرابط: ' + error.message, true);
+    toast('لو الإيميل ده مسجّل عندنا، رابط الاستعادة في السكة');
+  },
   quick: async (email, password) => {
     try { await signIn(email, password); } catch(e){ toast(e.message, true); }
   }
 };
 
+/* ---------- password reset / invite landing ---------- */
+function resetHtml(){
+  const invited = /type=invite/.test(INITIAL_HASH);
+  return `
+  <div class="login-wrap">
+    <div class="login-art">
+      <div class="brand-line">
+        <div class="brand-mark">ق</div>
+        <div>
+          <div class="brand-name">القطرية للتطوير العقاري</div>
+          <div class="brand-sub">Al Qataria Development</div>
+        </div>
+      </div>
+      <div class="art-copy">
+        <h1>${invited ? 'أهلاً بيك في الفريق' : 'كلمة مرور جديدة'}</h1>
+        <p>${invited ? 'اختار كلمة المرور بتاعتك وابدأ شغل.' : 'اكتب كلمة مرور جديدة لحسابك.'}</p>
+      </div>
+      <div style="font-size:11.5px;color:#8FB0A7">نسخة تجريبية — بيانات وهمية للعرض فقط</div>
+    </div>
+    <div class="login-panel">
+      <div class="login-card">
+        <h2>${invited ? 'تعيين كلمة المرور' : 'كلمة مرور جديدة'}</h2>
+        <p class="lead">${invited ? 'دي أول مرة تدخل، فاختار باسورد.' : 'اختار باسورد جديد وقوي.'}</p>
+        <div id="reset-err"></div>
+        <form id="reset-form">
+          <div class="field">
+            <label for="np1">كلمة المرور الجديدة</label>
+            <input class="input" id="np1" type="password" dir="ltr" autocomplete="new-password" minlength="8" required>
+          </div>
+          <div class="field">
+            <label for="np2">تأكيد كلمة المرور</label>
+            <input class="input" id="np2" type="password" dir="ltr" autocomplete="new-password" minlength="8" required>
+          </div>
+          <button class="btn btn-block" id="reset-btn" type="submit">حفظ كلمة المرور</button>
+        </form>
+      </div>
+    </div>
+  </div>`;
+}
+function bindReset(){
+  const f = $('#reset-form');
+  if(!f) return;
+  f.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const p1 = $('#np1').value, p2 = $('#np2').value;
+    const errBox = $('#reset-err');
+    errBox.innerHTML = '';
+    if(p1 !== p2){ errBox.innerHTML = '<div class="err">كلمتين المرور مش متطابقين</div>'; return; }
+    if(p1.length < 8){ errBox.innerHTML = '<div class="err">لازم ٨ حروف على الأقل</div>'; return; }
+    const btn = $('#reset-btn'); btn.disabled = true; btn.textContent = 'بيحفظ…';
+    try{
+      const { error } = await sb.auth.updateUser({ password: p1 });
+      if(error) throw error;
+      state.recovery = false;
+      history.replaceState(null, '', location.pathname);
+      await loadMe();
+      toast('تم حفظ كلمة المرور');
+      location.hash = '#/';
+      render();
+    }catch(err){
+      errBox.innerHTML = `<div class="err">${esc(err.message || 'مقدرتش أحفظ كلمة المرور')}</div>`;
+      btn.disabled = false; btn.textContent = 'حفظ كلمة المرور';
+    }
+  });
+}
+
 /* boot */
 (async function boot(){
+  if(/type=(recovery|invite)/.test(INITIAL_HASH)) state.recovery = true;
   const { data:{ session } } = await sb.auth.getSession();
   if(session) { try { await loadMe(); } catch(e){} }
   render();
