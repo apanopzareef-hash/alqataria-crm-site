@@ -73,6 +73,7 @@ const IC = {
   leads:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>',
   plots:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/></svg>',
   team:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17 11a3 3 0 1 0 0-6"/><path d="M18 20a5.5 5.5 0 0 0-2-4.3"/></svg>',
+  reports:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   money:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/></svg>',
   phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3h3l1.5 4-2 1.5a12 12 0 0 0 6.5 6.5L17 13l4 1.5v3a2 2 0 0 1-2.2 2A17.5 17.5 0 0 1 3.5 5.2 2 2 0 0 1 5.5 3z"/></svg>',
   wa:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.5 15.2L2 22l4.9-1.4A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-2.9.8.8-2.8-.2-.3A8 8 0 1 1 12 20zm4.5-5.7c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.5 6.5 0 0 1-3.2-2.8c-.1-.2 0-.4.1-.5l.6-.7c.1-.2.1-.3 0-.5l-.7-1.6c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.3.3-.9.9-.9 2.1s.9 2.4 1 2.6a9 9 0 0 0 3.6 3.2c1.6.6 2.2.6 2.9.5.5-.1 1.3-.5 1.5-1.1.2-.5.2-1 .1-1.1z"/></svg>',
@@ -110,6 +111,7 @@ function navItems(){
     { id:'leads', ar:'الليدز',   ic:IC.leads, href:'#/leads' },
     { id:'plots', ar:'القطع',    ic:IC.plots, href:'#/plots' }
   ];
+  if(r==='manager'||r==='admin'||r==='owner') items.push({ id:'reports', ar:'التقارير', ic:IC.reports, href:'#/reports' });
   if(r==='manager'||r==='admin'||r==='owner') items.push({ id:'team', ar:'الفريق', ic:IC.team, href:'#/team' });
   if(r==='owner') items.push({ id:'money', ar:'المال', ic:IC.money, href:'#/money' });
   return items;
@@ -171,6 +173,7 @@ async function render(){
     if(state.view === 'leads') return await viewLeads();
     if(state.view === 'lead')  return await viewLead(state.leadId);
     if(state.view === 'plots') return await viewPlots();
+    if(state.view === 'reports') return await viewReports();
     if(state.view === 'team')  return await viewTeam();
     if(state.view === 'money') return await viewMoney();
     return await viewHome();
