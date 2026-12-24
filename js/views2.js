@@ -1,0 +1,206 @@
+/* Al Qataria CRM — views: plots, team, money + new lead modal */
+
+/* ---------------- PLOTS ---------------- */
+async function viewPlots(){
+  app().innerHTML = shell('<div class="page"><div class="spinner">بتحميل القطع…</div></div>', 'plots');
+  const plots = await q(sb.from('plots').select('id,code,area_m2,price_egp,status,notes').order('code'), 'plots');
+  const leads = await fetchLeads();
+  const byPlot = {};
+  leads.forEach(l=>{ if(l.plot_id) byPlot[l.plot_id] = l; });
+  const staff = isStaff();
+
+  const counts = { available:0, reserved:0, sold:0 };
+  plots.forEach(p=>counts[p.status]++);
+
+  const cards = plots.map(p=>{
+    const st = PLOT_STATUS[p.status] || PLOT_STATUS.available;
+    const lead = byPlot[p.id];
+    return `
+    <div class="card plot">
+      <div class="plot-top">
+        <div class="plot-code">${esc(p.code)}</div>
+        <span class="badge" style="color:${st.c};background:${st.bg}"><i class="dot"></i>${st.ar}</span>
+      </div>
+      <div class="plot-price num">${money(p.price_egp)}</div>
+      <div class="plot-meta">${num(p.area_m2)} م² · سعر المتر ${num(Number(p.price_egp)/Number(p.area_m2))} ج.م</div>
+      ${lead ? `<div class="plot-meta" style="margin-top:6px">العميل: <a href="#/lead/${lead.id}" style="color:#12604F;font-weight:700">${esc(lead.name)}</a></div>` : ''}
+      ${p.notes ? `<div class="plot-meta" style="margin-top:6px">${esc(p.notes)}</div>` : ''}
+      ${staff ? `
+        <select onchange="CRM.setPlotStatus(${p.id}, this.value)">
+          <option value="available" ${p.status==='available'?'selected':''}>متاحة</option>
+          <option value="reserved" ${p.status==='reserved'?'selected':''}>محجوزة</option>
+          <option value="sold" ${p.status==='sold'?'selected':''}>مبيعة</option>
+        </select>` : ''}
+    </div>`;
+  }).join('');
+
+  const html = `
+  <div class="page">
+    <div class="page-head">
+      <div><h1>القطع</h1><p>مشروع مطروح — ${num(plots.length)} قطعة على النيو كورنيش</p></div>
+    </div>
+    <div class="kpis" style="margin-bottom:14px">
+      <div class="kpi"><div class="k-label">متاحة</div><div class="k-value">${counts.available}</div></div>
+      <div class="kpi"><div class="k-label">محجوزة</div><div class="k-value">${counts.reserved}</div></div>
+      <div class="kpi"><div class="k-label">مبيعة</div><div class="k-value">${counts.sold}</div></div>
+      <div class="kpi gold"><div class="k-label">إجمالي قيمة البلوك</div><div class="k-value" style="font-size:17px">${money(plots.reduce((s,p)=>s+Number(p.price_egp),0))}</div></div>
+    </div>
+    <div class="plots">${cards}</div>
+    ${staff?'':`<p class="demo-note" style="padding:0 4px">تغيير حالة القطع متاح لمدير المبيعات والمالك فقط.</p>`}
+  </div>`;
+  app().innerHTML = shell(html, 'plots');
+}
+
+/* ---------------- TEAM ---------------- */
+async function viewTeam(){
+  if(!isStaff()){ app().innerHTML = shell(`<div class="page"><div class="card empty"><b>مش مسموح</b>الصفحة دي للمدير والمالك بس.</div></div>`, 'home'); return; }
+  app().innerHTML = shell('<div class="page"><div class="spinner">بتحميل الفريق…</div></div>', 'team');
+  const profiles = await fetchProfiles();
+  const leads = await fetchLeads();
+  const canEdit = ['admin','owner'].includes(state.me.role);
+
+  const rows = profiles.map(p=>{
+    const mine = leads.filter(l=>l.assigned_to===p.id);
+    const roleCell = canEdit
+      ? `<select class="input" style="padding:6px 8px;font-size:12.5px" onchange="CRM.setRole('${p.id}', this.value)">
+           ${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${p.role===k?'selected':''}>${v}</option>`).join('')}
+         </select>`
+      : (ROLES[p.role]||p.role);
+    const activeCell = canEdit
+      ? `<input type="checkbox" ${p.active?'checked':''} onchange="CRM.setActive('${p.id}', this.checked)" style="width:18px;height:18px">`
+      : (p.active?'نشط':'موقوف');
+    return `<tr>
+      <td><b>${esc(p.full_name)}</b><div class="plot-meta" dir="ltr" style="text-align:right">${esc(p.email||'')}</div></td>
+      <td>${roleCell}</td>
+      <td class="num">${mine.length}</td>
+      <td class="num">${mine.filter(l=>l.next_follow_up===todayISO()).length}</td>
+      <td>${activeCell}</td>
+    </tr>`;
+  }).join('');
+
+  const html = `
+  <div class="page">
+    <div class="page-head">
+      <div><h1>الفريق</h1><p>${num(profiles.length)} مستخدم — ${num(profiles.filter(p=>p.role==='sales').length)} مندوب مبيعات</p></div>
+    </div>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>الاسم</th><th>الدور</th><th>ليدز</th><th>متابعة اليوم</th><th>نشط</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div></div>
+    ${canEdit?'<p class="demo-note" style="padding:0 4px">تغيير الدور أو إيقاف المستخدم بيأثر على الصلاحيات فورًا، لأن الصلاحيات محفوظة في قاعدة البيانات نفسها.</p>':'<p class="demo-note" style="padding:0 4px">تعديل الأدوار متاح للأدمن والمالك فقط.</p>'}
+  </div>`;
+  app().innerHTML = shell(html, 'team');
+}
+
+/* ---------------- MONEY ---------------- */
+async function viewMoney(){
+  if(!isOwner()){
+    app().innerHTML = shell(`<div class="page"><div class="card empty"><b>مش مسموح</b>شاشة المال للمالك فقط. قاعدة البيانات نفسها بترفض قراءة التعاقدات لأي دور تاني.</div></div>`, 'home');
+    return;
+  }
+  app().innerHTML = shell('<div class="page"><div class="spinner">بتحميل التعاقدات…</div></div>', 'money');
+  const deals = await q(sb.from('deals').select('id,agreed_price_egp,commission_pct,commission_egp,payment_plan,created_at,leads(name),plots!deals_plot_id_fkey(code)').order('created_at',{ascending:false}), 'deals');
+  const total = deals.reduce((s,d)=>s+Number(d.agreed_price_egp),0);
+  const comm = deals.reduce((s,d)=>s+Number(d.commission_egp),0);
+
+  const rows = deals.map(d=>`
+    <tr>
+      <td><b>${esc(d.leads?.name || '—')}</b></td>
+      <td>${esc(d.plots?.code || '—')}</td>
+      <td class="num">${money(d.agreed_price_egp)}</td>
+      <td>${esc(d.payment_plan || '—')}</td>
+      <td class="num">${money(d.commission_egp)}</td>
+      <td>${fmtDate(d.created_at)}</td>
+    </tr>`).join('');
+
+  const html = `
+  <div class="page">
+    <div class="page-head">
+      <div><h1>التعاقدات</h1><p>${num(deals.length)} تعاقد — أرقام حقيقية من قاعدة البيانات</p></div>
+    </div>
+    <div class="kpis" style="margin-bottom:14px">
+      <div class="kpi brand"><div class="k-label">إجمالي قيمة التعاقدات</div><div class="k-value" style="font-size:19px">${money(total)}</div></div>
+      <div class="kpi gold"><div class="k-label">إجمالي العمولات</div><div class="k-value" style="font-size:19px">${money(comm)}</div></div>
+    </div>
+    <div class="card"><div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>العميل</th><th>القطعة</th><th>قيمة التعاقد</th><th>طريقة السداد</th><th>العمولة</th><th>التاريخ</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="6" class="empty">مفيش تعاقدات</td></tr>'}</tbody>
+    </table></div></div>
+    <p class="demo-note" style="padding:0 4px">الأرقام دي متاحة للمالك بس — المندوب ومدير المبيعات بياخدوا "permission denied" من قاعدة البيانات لو حاولوا يقرأوها.</p>
+  </div>`;
+  app().innerHTML = shell(html, 'money');
+}
+
+/* ---------------- NEW LEAD MODAL ---------------- */
+async function openLeadModal(){
+  const profiles = isStaff() ? await fetchProfiles() : [];
+  const plots = await q(sb.from('plots').select('id,code,status').order('code'), 'plots');
+  const back = document.createElement('div');
+  back.className = 'modal-back';
+  back.innerHTML = `
+    <div class="modal">
+      <div class="modal-head">
+        <h3>ليد جديد</h3>
+        <button class="x" onclick="CRM.closeModal()">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="field"><label>الاسم *</label><input class="input" id="nl-name" placeholder="اسم العميل"></div>
+        <div class="field"><label>الموبايل *</label><input class="input" id="nl-phone" dir="ltr" placeholder="01xxxxxxxxx"></div>
+        <div class="form-row">
+          <div class="field"><label>المصدر</label><select class="input" id="nl-source">${SOURCES.map(s=>`<option>${s}</option>`).join('')}</select></div>
+          <div class="field"><label>المرحلة</label><select class="input" id="nl-stage">${STAGES.map(s=>`<option value="${s.k}">${s.ar}</option>`).join('')}</select></div>
+        </div>
+        <div class="form-row">
+          ${isStaff()?`<div class="field"><label>مسند إلى</label><select class="input" id="nl-assign"><option value="">— أنا —</option>${profiles.filter(p=>p.role==='sales').map(p=>`<option value="${p.id}">${esc(p.full_name)}</option>`).join('')}</select></div>`:''}
+          <div class="field"><label>القطعة</label><select class="input" id="nl-plot"><option value="">—</option>${plots.map(p=>`<option value="${p.id}">${esc(p.code)} — ${PLOT_STATUS[p.status].ar}</option>`).join('')}</select></div>
+        </div>
+        <div class="field"><label>ميعاد المتابعة</label><input class="input" id="nl-follow" type="date" value="${todayISO()}"></div>
+        <div class="field"><label>ملاحظات</label><textarea class="input" id="nl-notes" placeholder="العميل بيسأل عن…"></textarea></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" onclick="CRM.createLead()">حفظ الليد</button>
+        <button class="btn btn-ghost" onclick="CRM.closeModal()">إلغاء</button>
+      </div>
+    </div>`;
+  document.body.appendChild(back);
+  $('#nl-name').focus();
+}
+function closeModal(){ document.querySelectorAll('.modal-back').forEach(m=>m.remove()); }
+
+Object.assign(window.CRM, {
+  openLeadModal, closeModal,
+  async createLead(){
+    const name = ($('#nl-name').value||'').trim();
+    const phone = ($('#nl-phone').value||'').trim();
+    if(!name || !phone){ toast('الاسم والموبايل مطلوبين', true); return; }
+    const assignEl = $('#nl-assign');
+    const payload = {
+      name, phone,
+      source: $('#nl-source').value,
+      stage: $('#nl-stage').value,
+      assigned_to: assignEl && assignEl.value ? assignEl.value : state.me.id,
+      plot_id: $('#nl-plot').value || null,
+      next_follow_up: $('#nl-follow').value || null,
+      notes: ($('#nl-notes').value||'').trim() || null,
+      created_by: state.me.id
+    };
+    try{
+      const row = await q(sb.from('leads').insert(payload).select('id').single(), 'insert lead');
+      closeModal(); toast('تم إضافة الليد');
+      location.hash = '#/lead/' + row.id;
+      render();
+    }catch(e){ /* toast already shown by q() */ }
+  },
+  async setPlotStatus(id, status){
+    await q(sb.from('plots').update({ status }).eq('id', id).select('id'), 'plot status');
+    toast('تم تحديث حالة القطعة'); render();
+  },
+  async setRole(id, role){
+    await q(sb.from('profiles').update({ role }).eq('id', id).select('id'), 'set role');
+    toast('تم تغيير الدور'); render();
+  },
+  async setActive(id, active){
+    await q(sb.from('profiles').update({ active }).eq('id', id).select('id'), 'set active');
+    toast(active ? 'تم تفعيل المستخدم' : 'تم إيقاف المستخدم'); render();
+  }
+});
