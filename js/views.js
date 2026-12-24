@@ -176,6 +176,18 @@ async function viewLead(id){
   const profiles = isStaff() ? await fetchProfiles() : [];
   const plots = await q(sb.from('plots').select('id,code,status'), 'plots');
   const idx = STAGES.findIndex(s=>s.k===lead.stage);
+  const files = await q(sb.from('lead_files').select('id,name,path,size_bytes,mime_type,created_at,profiles!lead_files_uploaded_by_fkey(full_name)').eq('lead_id', id).order('created_at',{ascending:false}), 'lead_files');
+  const fmtSize = (b)=> !b ? '—' : (b < 1024*1024 ? Math.round(b/1024)+' ك.ب' : (b/1024/1024).toFixed(1)+' م.ب');
+  const filesHtml = files.length ? files.map(f=>`
+    <div class="row" style="padding:10px 0">
+      <div class="act-ic">📎</div>
+      <div class="grow">
+        <div class="t" style="font-size:13.5px">${esc(f.name)}</div>
+        <div class="s">${fmtSize(f.size_bytes)} · ${fmtDate(f.created_at)} · ${esc(f.profiles?.full_name||'')}</div>
+      </div>
+      <button class="icon-btn" title="تحميل" onclick="CRM.downloadFile('${esc(f.path)}')">↓</button>
+      <button class="icon-btn" title="حذف" onclick="CRM.deleteFile(${f.id}, '${esc(f.path)}')">×</button>
+    </div>`).join('') : `<div class="empty" style="padding:18px"><b>مفيش مرفقات</b>ارفع عقد أو صورة بطاقة أو أي ورقة على الليد</div>`;
 
   const stepper = STAGES.map((s,i)=>{
     const cls = i < idx ? 'done' : (i===idx ? 'current' : '');
@@ -251,6 +263,18 @@ async function viewLead(id){
     </div>
 
     <div class="section">
+      <h2>المرفقات <span>(حد أقصى ١٠ ميجا للملف)</span></h2>
+      <div class="card card-pad">
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+          <input type="file" id="file-input" style="display:none" onchange="CRM.uploadFile(${lead.id})">
+          <button class="btn btn-sm" onclick="document.getElementById('file-input').click()">+ ارفع ملف</button>
+          <span class="plot-meta">صور أو PDF أو Word/Excel — الملفات خاصة</span>
+        </div>
+        <div>${filesHtml}</div>
+      </div>
+    </div>
+
+    <div class="section">
       <h2>النشاط</h2>
       <div class="card card-pad">
         <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
@@ -276,6 +300,35 @@ async function patchLead(id, payload){
 }
 Object.assign(window.CRM, {
   setFilter(k){ state.filter = k; render(); },
+  async uploadFile(leadId){
+    const inp = document.getElementById('file-input');
+    const f = inp && inp.files && inp.files[0];
+    if(!f) return;
+    if(f.size > 10*1024*1024){ toast('الحد الأقصى ١٠ ميجا', true); inp.value=''; return; }
+    const safe = f.name.replace(/[^\w.\-]+/g,'_').slice(-60);
+    const path = leadId + '/' + Date.now() + '-' + safe;
+    toast('بيرفع…');
+    const up = await sb.storage.from('lead-files').upload(path, f, { contentType: f.type || 'application/octet-stream', upsert: false });
+    if(up.error){ toast('فشل الرفع: ' + up.error.message, true); inp.value=''; return; }
+    const row = await sb.from('lead_files').insert({ lead_id: leadId, name: f.name, path, size_bytes: f.size, mime_type: f.type || null, uploaded_by: state.me.id });
+    if(row.error){ await sb.storage.from('lead-files').remove([path]); toast('فشل الحفظ: ' + row.error.message, true); inp.value=''; return; }
+    toast('تم رفع الملف');
+    render();
+  },
+  async downloadFile(path){
+    const { data, error } = await sb.storage.from('lead-files').createSignedUrl(path, 120);
+    if(error || !data) return toast('مقدرتش أفتح الملف', true);
+    window.open(data.signedUrl, '_blank');
+  },
+  async deleteFile(id, path){
+    if(!confirm('تحذف الملف؟')) return;
+    const r1 = await sb.storage.from('lead-files').remove([path]);
+    if(r1.error) return toast('فشل الحذف: ' + r1.error.message, true);
+    const r2 = await sb.from('lead_files').delete().eq('id', id);
+    if(r2.error) return toast('فشل الحذف: ' + r2.error.message, true);
+    toast('تم حذف الملف');
+    render();
+  },
   search(v){ state.q = v; const box = $('#leads-list'); if(box) box.innerHTML = leadsListHtml(state._leads || []); },
   async setStage(id, stage){ await patchLead(id, { stage }); toast('تم تحديث المرحلة'); render(); },
   async setFollowUp(id, date){ await patchLead(id, { next_follow_up: date || null }); toast('تم تحديث المتابعة'); },
