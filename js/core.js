@@ -219,7 +219,14 @@ function loginHtml(){
           <button class="btn btn-block" id="login-btn" type="submit">دخول</button>
         </form>
         <div style="text-align:center;margin-top:10px">
-          <a href="#" onclick="CRM.forgotPassword(); return false" style="font-size:12.5px;color:var(--brand2);font-weight:600">نسيت كلمة المرور؟</a>
+          <a href="#" onclick="CRM.toggleForgot(); return false" style="font-size:12.5px;color:var(--brand2);font-weight:600">نسيت كلمة المرور؟</a>
+        </div>
+        <div id="forgot-box" class="hidden" style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)">
+          <div class="field">
+            <label for="forgot-email">إيميلك عشان نبعتلك رابط الاستعادة</label>
+            <input class="input" id="forgot-email" type="email" dir="ltr" placeholder="name@alqataria.dev">
+          </div>
+          <button class="btn btn-ghost btn-block" id="forgot-btn" onclick="CRM.sendReset()">ابعت رابط الاستعادة</button>
         </div>
         <div class="quick-logins">
           <p>دخول سريع للعرض:</p>
@@ -248,13 +255,17 @@ function bindLogin(){
 }
 
 window.CRM = { signOut, render,
-  async forgotPassword(){
-    const email = prompt('اكتب إيميلك وهنبعتلك رابط تعمل بيه باسورد جديد:');
-    if(!email) return;
+  toggleForgot(){ const b = $('#forgot-box'); if(b) b.classList.toggle('hidden'); },
+  async sendReset(){
+    const email = ($('#forgot-email')?.value || '').trim();
+    if(!email) return toast('اكتب إيميلك الأول', true);
+    const btn = $('#forgot-btn');
+    if(btn){ btn.disabled = true; btn.textContent = 'بيبعت…'; }
     const redirectTo = location.origin + location.pathname;
-    const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo });
+    if(btn){ btn.disabled = false; btn.textContent = 'ابعت رابط الاستعادة'; }
     if(error) return toast('مقدرتش أبعت الرابط: ' + error.message, true);
-    toast('لو الإيميل ده مسجّل عندنا، رابط الاستعادة في السكة');
+    toast('لو الإيميل ده مسجّل عندنا، الرابط في السكة');
   },
   quick: async (email, password) => {
     try { await signIn(email, password); } catch(e){ toast(e.message, true); }
