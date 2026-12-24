@@ -75,6 +75,7 @@ async function viewTeam(){
       <td class="num">${mine.length}</td>
       <td class="num">${mine.filter(l=>l.next_follow_up===todayISO()).length}</td>
       <td>${activeCell}</td>
+      <td>${canEdit ? `<button class="btn btn-sm btn-ghost" onclick="CRM.resetLink('${esc(p.email||'')}', '${esc(p.full_name||'')}')">لينك دخول</button>` : '—'}</td>
     </tr>`;
   }).join('');
 
@@ -82,12 +83,13 @@ async function viewTeam(){
   <div class="page">
     <div class="page-head">
       <div><h1>الفريق</h1><p>${num(profiles.length)} مستخدم — ${num(profiles.filter(p=>p.role==='sales').length)} مندوب مبيعات</p></div>
+      ${canEdit ? `<button class="btn btn-sm" onclick="CRM.openInviteModal()">+ أضف مستخدم</button>` : ''}
     </div>
     <div class="card"><div class="tbl-wrap"><table class="tbl">
-      <thead><tr><th>الاسم</th><th>الدور</th><th>ليدز</th><th>متابعة اليوم</th><th>نشط</th></tr></thead>
+      <thead><tr><th>الاسم</th><th>الدور</th><th>ليدز</th><th>متابعة اليوم</th><th>نشط</th><th>رابط الدخول</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div></div>
-    ${canEdit?'<p class="demo-note" style="padding:0 4px">تغيير الدور أو إيقاف المستخدم بيأثر على الصلاحيات فورًا، لأن الصلاحيات محفوظة في قاعدة البيانات نفسها.</p>':'<p class="demo-note" style="padding:0 4px">تعديل الأدوار متاح للأدمن والمالك فقط.</p>'}
+    ${canEdit?'<p class="demo-note" style="padding:0 4px">«أضف مستخدم» بيعمل لينك دعوة جاهز تبعته للمندوب على واتساب، وهو يختار باسورده بنفسه. و«لينك دخول» بيعمل لينك جديد لأي حد نسى باسورده. مفيش إيميلات بتتبعت من النظام.</p>':'<p class="demo-note" style="padding:0 4px">تعديل الأدوار متاح للأدمن والمالك فقط.</p>'}
   </div>`;
   app().innerHTML = shell(html, 'team');
 }
@@ -169,6 +171,68 @@ function closeModal(){ document.querySelectorAll('.modal-back').forEach(m=>m.rem
 
 Object.assign(window.CRM, {
   openLeadModal, closeModal,
+
+  /* ---- invites + reset links (admin/owner only, enforced server-side) ---- */
+  openInviteModal(){
+    const back = document.createElement('div');
+    back.className = 'modal-back';
+    back.innerHTML = `
+      <div class="modal">
+        <div class="modal-head">
+          <h3>إضافة مستخدم</h3>
+          <button class="x" onclick="CRM.closeModal()">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="field"><label>الإيميل *</label><input class="input" id="inv-email" dir="ltr" placeholder="name@example.com"></div>
+          <div class="field"><label>الاسم</label><input class="input" id="inv-name" placeholder="اسم المندوب"></div>
+          <div class="field"><label>الدور</label><select class="input" id="inv-role">
+            ${Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}
+          </select></div>
+          <div id="inv-err"></div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn" id="inv-btn" onclick="CRM.createInvite()">اعمل لينك الدعوة</button>
+          <button class="btn btn-ghost" onclick="CRM.closeModal()">إلغاء</button>
+        </div>
+      </div>`;
+    document.body.appendChild(back);
+    $('#inv-email').focus();
+  },
+
+  async createInvite(){
+    const email = ($('#inv-email').value||'').trim();
+    if(!email){ toast('اكتب الإيميل', true); return; }
+    const btn = $('#inv-btn'); btn.disabled = true; btn.textContent = 'بيعمل اللينك…';
+    try{
+      const { data, error } = await sb.functions.invoke('admin-users', { body: {
+        action: 'invite', email,
+        full_name: ($('#inv-name').value||'').trim(),
+        role: $('#inv-role').value,
+        redirect_to: location.origin + location.pathname + '?v=' + Date.now()
+      }});
+      if(error) throw error;
+      if(!data || data.error) throw new Error(data?.error || 'فشل إنشاء اللينك');
+      closeModal();
+      showLinkModal('لينك دعوة ' + esc(email), data.link, 'ابعت اللينك ده للمندوب على واتساب. أول ما يفتحه هيختار باسورده بنفسه.');
+      render();
+    }catch(e){
+      const box = $('#inv-err'); if(box) box.innerHTML = `<div class="err">${esc(e.message||'حصل خطأ')}</div>`;
+      btn.disabled = false; btn.textContent = 'اعمل لينك الدعوة';
+    }
+  },
+
+  async resetLink(email, name){
+    if(!email){ toast('المستخدم ده مش عليه إيميل', true); return; }
+    try{
+      const { data, error } = await sb.functions.invoke('admin-users', { body: {
+        action: 'reset_link', email,
+        redirect_to: location.origin + location.pathname + '?v=' + Date.now()
+      }});
+      if(error) throw error;
+      if(!data || data.error) throw new Error(data?.error || 'فشل إنشاء اللينك');
+      showLinkModal('لينك دخول ' + esc(name||email), data.link, 'ابعت اللينك ده للمستخدم. أول ما يفتحه هيختار باسورد جديد.');
+    }catch(e){ toast(e.message||'حصل خطأ', true); }
+  },
   async createLead(){
     const name = ($('#nl-name').value||'').trim();
     const phone = ($('#nl-phone').value||'').trim();
@@ -202,5 +266,49 @@ Object.assign(window.CRM, {
   async setActive(id, active){
     await q(sb.from('profiles').update({ active }).eq('id', id).select('id'), 'set active');
     toast(active ? 'تم تفعيل المستخدم' : 'تم إيقاف المستخدم'); render();
+  }
+});
+
+/* ---- link dialog (copy / WhatsApp share) ---- */
+function showLinkModal(title, link, hint){
+  if(!link){ toast('مقدرتش أطلع اللينك', true); return; }
+  const msg = encodeURIComponent(`أهلاً، ده لينك الدخول على نظام القطرية للمبيعات. افتحه واختار كلمة المرور بتاعتك:\n${link}`);
+  const back = document.createElement('div');
+  back.className = 'modal-back';
+  back.innerHTML = `
+    <div class="modal">
+      <div class="modal-head">
+        <h3>${title}</h3>
+        <button class="x" onclick="CRM.closeModal()">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="plot-meta" style="margin-top:0">${hint||''}</p>
+        <div class="field">
+          <label>اللينك</label>
+          <input class="input" id="share-link" dir="ltr" readonly value="${esc(link)}" onclick="this.select()">
+        </div>
+        <p class="plot-meta">اللينك صالح مرة واحدة، وبيخلص بعد ساعة.</p>
+      </div>
+      <div class="modal-foot" style="flex-wrap:wrap">
+        <button class="btn btn-sm" onclick="CRM.copyLink()">انسخ اللينك</button>
+        <a class="btn btn-sm btn-gold" target="_blank" rel="noopener" href="https://wa.me/?text=${msg}">ابعته واتساب</a>
+        <button class="btn btn-sm btn-ghost" onclick="CRM.closeModal()">تمام</button>
+      </div>
+    </div>`;
+  document.body.appendChild(back);
+}
+Object.assign(window.CRM, {
+  showLinkModal,
+  async copyLink(){
+    const el = $('#share-link');
+    if(!el) return;
+    try{
+      await navigator.clipboard.writeText(el.value);
+      toast('اللينك اتنسخ');
+    }catch(e){
+      el.select();
+      document.execCommand('copy');
+      toast('اللينك اتنسخ');
+    }
   }
 });
