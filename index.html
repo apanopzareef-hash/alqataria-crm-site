@@ -1,22 +1,31 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-skin="gold">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0C3B33">
+<meta name="theme-color" content="#B98A2E">
+<meta name="color-scheme" content="light dark">
+<script>/* theme bootstrap: runs before the stylesheet so a dark user never sees a white frame */
+(function(){try{var t=localStorage.getItem('crm.theme')==='dark'?'dark':'light';var d=document.documentElement;
+d.setAttribute('data-theme',t);d.style.colorScheme=t;d.style.backgroundColor=t==='dark'?'#070B14':'#F7F4ED';d.setAttribute('data-skin','gold');}catch(e){}})();</script>
 <title>القطرية للتطوير العقاري — نظام إدارة المبيعات</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=1798103607">
+<link rel="preload" href="assets/fonts/plex-ar-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" type="image/svg+xml" href="assets/logo-mark.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/logo-32.png">
+<link rel="apple-touch-icon" href="assets/logo-128.png">
+<link rel="stylesheet" href="styles.css?v=109">
 </head>
 <body>
 <div id="app" class="app-root"></div>
 <div id="toast" class="toast" hidden></div>
 <script src="vendor/supabase.js"></script>
-<script src="config.js?v=1798103607"></script>
-<script src="js/core.js?v=1798103607"></script>
-<script src="js/views.js?v=1798103607"></script>
-<script src="js/views2.js?v=1798103607"></script>
+<script src="config.js?v=109"></script>
+<script src="js/i18n.js?v=109"></script>
+<script>window.DEMO_MODE = false; /* الإنتاج: false — بيشيل أزرار الدخول السريع من الصفحة نفسها */</script>
+  <script src="js/core.js?v=109"></script>
+<script src="js/export.js?v=109"></script>
+<script src="js/views.js?v=109"></script>
+<script src="js/views2.js?v=109"></script>
+<script src="js/marketing.js?v=109"></script>
 </body>
 </html>
