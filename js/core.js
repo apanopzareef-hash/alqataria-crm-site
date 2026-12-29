@@ -277,6 +277,8 @@ function navItems(){
   if(['admin','superadmin'].includes(r)) items.push({ id:'audit', ar:'سجل العمليات', ic:IC.audit, href:'#/audit' });
   /* admin-only marketing screen (#/marketing) */
   if(['admin','superadmin'].includes(r)) items.push({ id:'marketing', ar:'التسويق', ic:IC.reports, href:'#/marketing' });
+  /* admin-only data import (#/import): accounts, plots, leads in one place */
+  if(['admin','owner','superadmin'].includes(r)) items.push({ id:'import', ar:'استيراد', ic:IC.team, href:'#/import' });
   items.push({ id:'security', ar:'الأمان', ic:IC.lock, href:'#/security' });
   if(bossRole)  items.push({ id:'money', ar:'المال', ic:IC.money, href:'#/money' });
   return items;
@@ -576,6 +578,7 @@ async function render(){
     else if(state.view === 'money') await viewMoney();
     else if(state.view === 'audit') await viewAudit();
     else if(state.view === 'marketing') viewMarketing();
+    else if(state.view === 'import') viewImport();
     else if(state.view === 'security') await viewSecurity();
     else await viewHome();
     translateDom(app());
