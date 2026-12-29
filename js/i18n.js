@@ -317,6 +317,7 @@ const DICT = {
   'الإيميل *': 'Email *',
   'اعمل لينك الدعوة': 'Create invite link',
   'لينك دعوة': 'Invite link',
+  'استيراد': 'Import',
   'حساب بباسورد مؤقت': 'Temp password account',
   'باسورد مؤقت': 'Temp password',
   'مش لازم الإيميل ده يشتغل — مفيش أي رسالة بتتبعت عليه. المهم إنه يكون فريد.': "The email doesn't need to work — nothing is sent to it. It only has to be unique.",
