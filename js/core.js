@@ -701,9 +701,7 @@ function loginHtml(){
       ${why}
       <div class="auth-actions">
         <button class="btn auth-primary" type="button" onclick="CRM.authForm()">${ar ? 'تسجيل الدخول' : 'Sign in'}</button>
-        ${DEMO_MODE ? `<button class="btn auth-secondary" type="button" onclick="CRM.authQuick()">
-          <span class="auth-sec-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v10"/><path d="M8.5 6.5 12 3l3.5 3.5"/><path d="M5 14v4.5A2.5 2.5 0 0 0 7.5 21h9A2.5 2.5 0 0 0 19 18.5V14"/></svg></span>
-          ${ar ? 'دخول سريع للعرض' : 'Quick demo access'}</button>` : ''}
+        
       </div>
       <div class="auth-form hidden" id="auth-form">
         <div id="login-err"></div>
@@ -729,12 +727,7 @@ function loginHtml(){
           <button class="btn btn-ghost btn-block" id="forgot-btn" onclick="CRM.sendReset()">${ar ? 'ابعت رابط الاستعادة' : 'Send reset link'}</button>
         </div>
       </div>
-      ${DEMO_MODE ? `<div class="auth-quick hidden" id="auth-quick">
-        <button class="chip-btn" onclick="CRM.quick('sales1@alqataria.dev','Sales#2027')">${ar ? 'مندوب مبيعات' : 'Sales rep'}</button>
-        <button class="chip-btn" onclick="CRM.quick('manager@alqataria.dev','Manager#2027')">${ar ? 'مدير مبيعات' : 'Sales manager'}</button>
-        <button class="chip-btn" onclick="CRM.quick('owner@alqataria.dev','Owner#2027')">${ar ? 'المالك' : 'Owner'}</button>
-        <button class="chip-btn" onclick="CRM.quick('admin@alqataria.dev','Admin#2027')">${ar ? 'أدمن' : 'Admin'}</button>
-      </div>` : ''}
+      
       <div class="auth-door">${doorSvg()}</div>
       <div class="auth-note">${DEMO_MODE ? (ar ? 'نسخة تجريبية — بيانات وهمية للعرض فقط' : 'Demo build — sample data only') + ' · ' : ''}${BUILD}</div>
     </div>
