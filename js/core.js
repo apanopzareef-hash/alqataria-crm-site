@@ -323,7 +323,7 @@ function shell(inner, active){
       </div>
       <div class="switch-group" style="padding:10px 8px 0;gap:6px">${themeSwitch()}${langSwitch()}</div>
       <button class="icon-ghost" style="margin:8px;font-size:12px;justify-content:flex-start;gap:8px;color:var(--muted)" onclick="CRM.signOut()">${t('تسجيل الخروج')}</button>
-      <div class="build-stamp">${BUILD} · نسخة العرض</div>
+      <div class="build-stamp">${BUILD}${DEMO_MODE ? ' · نسخة العرض' : ''}</div>
     </aside>
     <div class="main">
       <div class="topbar">
@@ -590,7 +590,7 @@ async function render(){
 }
 
 /* login screen */
-const DEMO_MODE = (typeof window !== "undefined" && window.DEMO_MODE !== undefined) ? !!window.DEMO_MODE : true;
+const DEMO_MODE = (typeof window !== "undefined" && window.DEMO_MODE !== undefined) ? !!window.DEMO_MODE : false;
 
 /* ---------------------------------------------------------------- login hero
    Three lines: a quiet lead-in, one big copper word, a quiet close.
@@ -736,7 +736,7 @@ function loginHtml(){
         <button class="chip-btn" onclick="CRM.quick('admin@alqataria.dev','Admin#2027')">${ar ? 'أدمن' : 'Admin'}</button>
       </div>` : ''}
       <div class="auth-door">${doorSvg()}</div>
-      <div class="auth-note">${ar ? 'نسخة تجريبية — بيانات وهمية للعرض فقط' : 'Demo build — sample data only'} · ${BUILD}</div>
+      <div class="auth-note">${DEMO_MODE ? (ar ? 'نسخة تجريبية — بيانات وهمية للعرض فقط' : 'Demo build — sample data only') + ' · ' : ''}${BUILD}</div>
     </div>
   </div>`;
 }
@@ -836,7 +836,7 @@ function resetHtml(mode){
         <h1>${head}</h1>
         <p>${sub}</p>
       </div>
-      <div style="font-size:11.5px;color:#93A0B4">نسخة تجريبية — بيانات وهمية للعرض فقط</div>
+      ${DEMO_MODE ? `<div style="font-size:11.5px;color:#93A0B4">نسخة تجريبية — بيانات وهمية للعرض فقط</div>` : ''}
     </div>
     <div class="login-panel">
       <div class="login-card">
