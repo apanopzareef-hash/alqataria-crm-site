@@ -1162,4 +1162,4 @@ async function mfaRemove(factorId){
   }catch(e){ toast('مش قادر ألغي: ' + (e.message||'')); }
 }
 
-Object.assign(window.CRM, { mfaVerifyLogin, mfaStart, mfaConfirm, mfaCancel, mfaRemove, newCodes, openRecoveryModal, redeemCode, downloadCodes, showCodesModal, forceStart, forceConfirm, forceCancel, toggleExempt });
+Object.assign(window.CRM, { mfaVerifyLogin, mfaStart, mfaConfirm, mfaCancel, mfaRemove, newCodes, openRecoveryModal, redeemCode, downloadCodes, showCodesModal, forceStart, forceConfirm, forceCancel });
